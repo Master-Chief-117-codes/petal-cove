@@ -106,7 +106,7 @@ function spawnLife() {
   life = {
     dany: { kind: 'dany', id: 'dany', name: 'Dany', x: 0, y: 0, dir: 'right', mode: 'cushion', t: 0, walk: 0, area: 'in', snubT: 0 },
     khal: { kind: 'khal', id: 'khaleesi', name: 'Khaleesi', x: 0, y: 0, dir: 'left', mode: 'idle', t: 2, tx: 0, ty: 0, walk: 0, area: 'out',
-      withYou: false, guard: {}, restT: 0, moving: false, job: null },
+      withYou: false, guard: {}, restT: 0, moving: false, job: null, tagT: 0, own: 0, ownDo: null, spot: null },
     cats: [
       { kind: 'cat', id: 'carti', name: 'Carti', spr: 'carti', x: 0, y: 0, dir: 'right', pose: 'loaf', poseT: 4, walk: 0, area: 'out',
         mood: 'free', crumbs: [], wantT: 8, askT: 0, meowT: 0, pets: 0, petT: 0, limit: 0, sulkT: 0 },
@@ -129,7 +129,8 @@ function morningLife() {
   const L = life;
   trail.length = 0; parts.length = 0;
   Object.assign(L.dany, { area: 'in', x: PLACE.cushion.x * TS, y: PLACE.cushion.y * TS + 2, mode: 'cushion', dir: 'right', t: 0, snubT: 0 });
-  Object.assign(L.khal, { area: 'out', x: 18.5 * TS, y: 10.9 * TS, mode: 'idle', t: 2, dir: 'left', withYou: false, guard: {}, restT: 0, job: null });
+  Object.assign(L.khal, { area: 'out', x: 18.5 * TS, y: 10.9 * TS, mode: 'idle', t: 2, dir: 'left', withYou: false, guard: {}, restT: 0, job: null,
+    tagT: 0, own: 0, ownDo: null, spot: null });
   Object.assign(L.cats[0], { mood: 'free', crumbs: [], wantT: 8, pets: 0, petT: 0, limit: 0, sulkT: 0 });
   Object.assign(L.cats[1], { mood: 'free', crumbs: [], begT: 0, bonkT: 0, meals: 0, hinted: 0 });
   const roll = state.day >= 2 && rng() < tune.dany_sock_chance, note = !state.eggs.note && state.day >= tune.sock_note_day;
@@ -168,9 +169,10 @@ function updateLife(dt, title) {
 // ---- The pets ----------------------------------------------------------------------------------
 // Dany is a little diva: she trots at your heels, sometimes turns her nose up at a pat, and some
 // mornings she has stolen one of your socks. Khaleesi is loyal and very protective, sometimes too
-// much: she sticks by you and barks at anyone who comes close, friends included, and at bunnies
-// eyeing the garden. Carti wants your attention until, being a cat, he has had enough. Sesame is
-// sweet, a little dumb, and loves one thing: food.
+// much: while she tags along she barks at anyone who comes close, friends included, and at bunnies
+// eyeing the garden, but now and then she wanders off to sniff around or nap, then comes running
+// back. Carti wants your attention until, being a cat, he has had enough. Sesame is sweet, a little
+// dumb, and loves one thing: food.
 const SNUBS = ['Dany turns up her nose. Not now!', 'Hmph! Dany is too fabulous today.', 'Dany looks away. She is busy.'];
 function updateDany(dt) {
   const d = life.dany, p = state.player;
@@ -210,7 +212,8 @@ function updateKhal(dt) {
   if (k.mode === 'wag') { k.t -= dt; k.dir = Math.floor(k.t * 8) % 2 ? 'left' : 'right'; if (k.t <= 0) { k.mode = 'idle'; k.t = 1; } return; }
   if (k.mode === 'bark') { if ((k.t -= dt) <= 0) k.mode = 'idle'; return; }
   // bedtime: once you are indoors at night (or she never found you today) she trots off to her doghouse
-  if (sleepy && (!k.withYou || state.area !== 'out') && k.mode !== 'nap' && k.mode !== 'home') { k.mode = 'home'; k.withYou = false; k.tx = 18 * TS; k.ty = 10.55 * TS; }
+  if (sleepy && (!k.withYou || state.area !== 'out') && k.mode !== 'nap' && k.mode !== 'home') { k.mode = 'home'; k.withYou = false; k.own = 0; k.tx = 18 * TS; k.ty = 10.55 * TS; }
+  if (k.own > 0) { khalOwn(k, dt, sleepy); return; } // off doing her own thing for a while
   if (k.mode === 'home') { k.walk += dt * 7; k.moving = true; k.dir = k.tx < k.x ? 'left' : 'right'; if (moveToward(k, k.tx, k.ty, 1.4 * TS * dt)) { k.mode = 'nap'; k.t = 9999; } return; }
   if (k.mode === 'nap') { k.t -= dt; if (!sleepy && (k.t <= 0 || k.t > 1000)) { k.mode = 'idle'; k.t = 1; } return; }
   if (k.mode === 'run') { // dashing in to stand between you and trouble
@@ -222,10 +225,12 @@ function updateKhal(dt) {
   const out = state.area === 'out';
   if (!k.withYou) { // she waits by her doghouse until she hears you nearby, then comes running along your path
     if (!out || scene !== 'play' || Math.hypot(p.x - k.x, p.y - k.y) > 9 * TS) return;
-    k.withYou = true; SND.sfx('yip'); addHearts(k.x, k.y - 16, 1);
+    k.withYou = true; k.tagT = khalSpell(tune.khal_tag_along_seconds); SND.sfx('yip'); addHearts(k.x, k.y - 16, 1);
   }
   if (out && scene === 'play') { const job = khalJob(k, p); if (job) { Object.assign(k, { mode: 'run', tx: job.x, ty: job.y, job }); return; } }
-  // the rest of the day she sticks by you, a few steps behind Dany, or waits by the door
+  // after a while with you she wanders off to do her own thing (khal_own_seconds 0: she never does)
+  if (out && scene === 'play' && tune.khal_own_seconds > 0 && (k.tagT -= dt) <= 0) { khalWander(k); return; }
+  // until then she tags along, a few steps behind Dany, or waits by the door
   const tp = khalTarget(k, p);
   const dx = tp.x - k.x, dy = tp.y - k.y, dist = Math.hypot(dx, dy);
   if (dist > 3) {
@@ -237,6 +242,49 @@ function updateKhal(dt) {
     if (k.mode !== 'rest') { k.mode = 'idle'; if (out) k.dir = p.x < k.x ? 'left' : 'right'; }
     if ((k.restT += dt) > 7) k.mode = 'rest'; // you stayed put: she lies down at your feet
   }
+}
+const khalSpell = v => v * (0.6 + rng() * 0.8); // a spell of about v seconds: some shorter, some longer
+function khalWander(k) { // she has had enough walking for now: off to sniff around, or home for a nap
+  const nap = rng() < tune.khal_nap_chance;
+  Object.assign(k, { withYou: false, own: khalSpell(tune.khal_own_seconds), ownDo: nap ? 'nap' : 'sniff', spot: null, mode: 'idle', t: 0.6, restT: 0 });
+  addFloat(nap ? 'Khaleesi trots off for a nap.' : 'Khaleesi wanders off to sniff.', k.x, k.y - 22);
+  events.push({ type: 'khaleesi', what: 'off', to: k.ownDo });
+}
+function khalOwn(k, dt, sleepy) { // her own time, until she misses you and comes running back
+  if ((k.own -= dt) <= 0) { khalBack(k, sleepy); return; }
+  if (k.ownDo === 'nap') { // home to her doghouse, and a nap in front of it
+    if (k.mode === 'nap') return;
+    Object.assign(k, { mode: 'home', tx: 18 * TS, ty: 10.55 * TS, moving: true }); k.walk += dt * 7; k.dir = k.tx < k.x ? 'left' : 'right';
+    if (moveToward(k, k.tx, k.ty, 1.4 * TS * dt)) Object.assign(k, { mode: 'nap', t: 9999, moving: false });
+    return;
+  }
+  if ((k.mode === 'sniff' || k.mode === 'idle') && (k.t -= dt) > 0) return; // a good long sniff before the next spot
+  if (!k.spot) k.spot = sniffSpot(k);
+  if (!k.spot) { Object.assign(k, { mode: 'sniff', t: 2 }); return; }
+  const s = k.spot;
+  if (Math.abs(s.x - k.x) > 0.4) k.dir = s.x < k.x ? 'left' : 'right';
+  if (moveToward(k, s.x, s.y, tune.walk_speed * TS * 0.6 * dt)) {
+    Object.assign(k, { spot: null, mode: 'sniff', t: 1.5 + rng() * 3 });
+    if (rng() < 0.35) addFloat('sniff sniff', k.x, k.y - 16);
+  } else { k.mode = 'mosey'; k.walk += dt * 6; k.moving = true; }
+}
+function khalBack(k, sleepy) { // she misses you and comes running (at bedtime she stays home)
+  Object.assign(k, { own: 0, spot: null });
+  if (sleepy) { k.withYou = false; return; }
+  Object.assign(k, { withYou: true, tagT: khalSpell(tune.khal_tag_along_seconds), mode: 'idle', t: 1 });
+  if (state.area === 'out' && scene === 'play') { SND.sfx('yip'); addHearts(k.x, k.y - 16, 1); }
+  events.push({ type: 'khaleesi', what: 'back' });
+}
+function sniffSpot(k) { // a spot a few steps away, on grass, sand or path, that she can trot to in a straight line
+  const kx = Math.floor(k.x / TS), ky = Math.floor((k.y - 2) / TS);
+  for (let i = 0; i < 14; i++) {
+    const a = rng() * Math.PI * 2, r = 2 + rng() * 3, x = Math.round(kx + Math.cos(a) * r), y = Math.round(ky + Math.sin(a) * r);
+    const t = tileAt(x, y);
+    if ((t !== GRASS && t !== SAND && t !== PATH) || solidAt('out', x, y) || plotAt(x, y)) continue;
+    const sx = (x + 0.5) * TS, sy = (y + 0.8) * TS;
+    if (petLine(k.x, k.y, sx, sy)) return { x: sx, y: sy };
+  }
+  return null;
 }
 function khalTarget(k, p) { // where she heads: a few steps behind you along your path, or by the door while you are in
   if (state.area !== 'out') return { x: (PLACE.door.x + 0.5) * TS + 16, y: (PLACE.door.y + 1.7) * TS };
@@ -493,7 +541,13 @@ function petCreature(c) {
     return;
   }
   if (c.kind === 'dany') petDany(c);
-  if (c.kind === 'khal') { Object.assign(c, { mode: 'wag', t: 1.3, restT: 0 }); SND.sfx('yip'); addHearts(c.x, c.y - 16, 2); addFloat('Khaleesi snorts and leans on you.', c.x, c.y - 22); }
+  if (c.kind === 'khal') {
+    const back = c.own > 0; // off on her own: a pat brings her along again
+    Object.assign(c, { mode: 'wag', t: 1.3, restT: 0 });
+    if (back) Object.assign(c, { own: 0, spot: null, withYou: true, tagT: khalSpell(tune.khal_tag_along_seconds) });
+    SND.sfx('yip'); addHearts(c.x, c.y - 16, 2);
+    addFloat(back ? 'Khaleesi wags and trots along with you.' : 'Khaleesi snorts and leans on you.', c.x, c.y - 22);
+  }
   if (c.id === 'carti') petCarti(c);
   if (c.id === 'sesame') petSesame(c);
   if (state.petDay[c.id] !== state.day) { state.petDay[c.id] = state.day; state.stats.petted++; }

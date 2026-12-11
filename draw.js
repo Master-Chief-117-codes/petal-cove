@@ -346,7 +346,8 @@ function drawOutside(o = {}) {
     if (pl.g >= growDays(pl.crop) && (Math.floor(vt * 1.5 + ART.hash(pl.x, pl.y, 3) * 8) % 5) === 0) pushImg(list, SPR.icon.sparkle, pl.x * TS + 13, pl.y * TS + 4, by + 0.1);
   }
   if (L.dany.area === 'out') { const di = danyImg(L.dany); pushImg(list, di, L.dany.x, L.dany.y, L.dany.y); pushSock(list, L.dany, di); }
-  const kb = L.khal.mode === 'bark' ? Math.abs(Math.sin(vt * 14)) * 1.8 : 0; // a little hop with each woof
+  const kb = L.khal.mode === 'bark' ? Math.abs(Math.sin(vt * 14)) * 1.8 // a little hop with each woof
+    : L.khal.mode === 'sniff' ? Math.max(0, Math.sin(vt * 11)) * 0.7 : 0; // and a bob as she sniffs
   pushImg(list, khalImg(L.khal), L.khal.x, L.khal.y - kb, L.khal.y);
   for (const c of L.cats) if (c.area === 'out') pushImg(list, catImg(c), c.x, c.y, c.y);
   for (const b of L.bunnies) pushImg(list, bunnyImg(b), b.x, b.y - (b.moving ? Math.abs(Math.sin(b.anim * 12)) * 3 : 0), b.y);

@@ -80,6 +80,9 @@ window.CONFIG = {
   dany_sock_seconds: { value: 45, min: 10, max: 300, step: 5 },   // how long she parades it outside before she hides it
   khal_guard_tiles: { value: 3, min: 1, max: 8, step: 0.5 },      // how close a neighbour gets before Khaleesi steps in
   khal_guard_cooldown: { value: 90, min: 5, max: 300, step: 5 },  // seconds before she barks at the same neighbour again
+  khal_tag_along_seconds: { value: 30, min: 5, max: 300, step: 5 }, // about how long Khaleesi tags along before she wanders off
+  khal_own_seconds: { value: 40, min: 0, max: 300, step: 5 },       // about how long she does her own thing before she comes back (0: she sticks by you all day)
+  khal_nap_chance: { value: 0.4, min: 0, max: 1, step: 0.05 },      // chance her time off is a nap by her doghouse (otherwise she sniffs around)
 
   // ---- The little love notes (their words are at the top) ---------------------------------
   sock_note_day: { value: 2, min: 2, max: 14, step: 1 },          // the first morning Dany is sure to steal a sock, with her note inside
