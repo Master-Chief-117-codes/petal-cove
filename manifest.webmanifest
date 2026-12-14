@@ -1,7 +1,7 @@
 {
   "name": "Petal Cove",
   "short_name": "Petal Cove",
-  "description": "A tiny pink island farm. Prototype, not for production.",
+  "description": "A tiny pink island farm.",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",
